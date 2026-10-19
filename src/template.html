@@ -199,6 +199,12 @@ table.master-table{width:100%;border-collapse:collapse;font-size:12.5px;min-widt
 .master-table tbody tr{cursor:pointer}.master-table tbody tr:hover{background:var(--panel)}
 .rowcount{font-size:12.5px;color:var(--ink-soft);margin-top:8px}
 .empty{padding:28px;text-align:center;color:var(--ink-soft);font-size:13.5px}
+
+[hidden]{display:none!important}
+nav.tabs a.active{color:var(--white);border-bottom-color:var(--blue);background:rgba(255,255,255,.06)}
+.tag.verify{background:rgba(255,149,0,.16);color:#8a4b00}
+.conf.Internal{background:rgba(255,149,0,.18);color:#8a4b00}
+.acct-card-head .conf{margin-left:6px}
 footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:20px;font-size:12.5px}
 .fl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 @media(max-width:640px){.kv-grid{grid-template-columns:1fr}.scope .summary{margin-left:0;text-align:left}.wrap{padding:0 16px}#map{height:440px}}
@@ -218,11 +224,11 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
   <nav class="tabs wrap" style="padding-left:0;padding-right:0">
     <a href="#map-section">Investment Map</a><a href="#matrix-section">Fit Matrix</a>
     <a href="#accounts-section">Account Detail</a><a href="#table-section">Data Table &amp; Export</a>
-    <a href="#gaps-section">Gaps &amp; Methodology</a>
+    <a href="#gaps-section">Gaps &amp; Methodology</a><a href="#epc" id="tab-epc">EPC</a>
   </nav>
 </header>
 
-<div class="scope">
+<div class="scope" id="scope-bar">
   <div class="wrap">
     <div><label class="cap">Market</label><div class="seg" id="market-seg"></div></div>
     <div><label class="cap" for="account-select">Account</label><select class="acct-select" id="account-select"></select></div>
@@ -230,7 +236,7 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
   </div>
 </div>
 
-<main class="wrap">
+<main class="wrap" id="dash-main">
   <div class="mkt-row" id="mkt-row"></div>
   <div class="kpi-row" id="kpi-row"></div>
 
@@ -304,6 +310,43 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
   </section>
 </main>
 
+<main class="wrap" id="epc-view" hidden>
+  <section id="epc-top" style="border-top:none">
+    <div class="section-head"><h2>EPCM &amp; EPC Research</h2>
+      <p class="desc">Engineering, procurement and construction management firms and the pharma projects they are publicly linked to. Same layout as the account view: filters, a firm &times; region matrix, one card per firm and a data table. Source: <span id="epc-source"></span>, last verified <span id="epc-asof"></span>. <button class="btn-link" type="button" data-epc-back>Back to the investment dashboard</button></p></div>
+    <div class="kpi-row" id="epc-kpis"></div>
+  </section>
+  <section id="epc-filter-section">
+    <div class="filterbar" id="epc-filterbar"></div>
+    <div class="section-head" style="margin-top:8px"><h2 style="font-size:18px">Firm &times; Region Matrix</h2>
+      <p class="desc">Number of projects per EPCM firm and region. Click a cell to list the projects.</p></div>
+    <div class="fit-table-wrap"><table class="fit-table" style="min-width:560px"><thead><tr id="epc-matrix-head"></tr></thead><tbody id="epc-matrix-body"></tbody></table></div>
+    <div class="matrix-legend"><b>Projects:</b>
+      <span class="lg-item"><span class="sw" style="background:#fff;border:1px solid var(--grey)"></span>None</span>
+      <span class="lg-item"><span class="sw" style="background:var(--mint)"></span>1</span>
+      <span class="lg-item"><span class="sw" style="background:var(--blue)"></span>2-3</span>
+      <span class="lg-item"><span class="sw" style="background:var(--teal)"></span>4 or more</span></div>
+  </section>
+  <section id="epc-firms">
+    <div class="section-head"><h2>EPCM Firm Detail</h2>
+      <p class="desc">One card per firm, most projects first. Click a card for its customers, services seen and projects; click a project for the evidence and source.</p></div>
+    <div id="epc-firms-list"></div>
+  </section>
+  <section id="epc-table-section">
+    <div class="section-head"><h2>EPC Data Table</h2>
+      <p class="desc">Every record in the current selection. Search, sort and export.</p></div>
+    <div class="table-toolbar">
+      <input type="text" class="search-input" id="epc-search" placeholder="Search firm, customer, project, country, services...">
+      <button class="btn-primary" id="btn-epc-export" type="button">&#8681; Download CSV</button></div>
+    <div class="table-scroll"><table class="master-table" style="min-width:1100px"><thead><tr id="epc-thead"></tr></thead><tbody id="epc-tbody"></tbody></table></div>
+    <div class="rowcount" id="epc-rowcount"></div>
+  </section>
+  <section id="epc-method">
+    <div class="section-head"><h2>Method and Evidence Levels</h2></div>
+    <div class="panel" id="epc-method-panel"></div>
+  </section>
+</main>
+
 <footer><div class="wrap fl">
   <div>Prepared by Orise Digital for internal sales &amp; business development use. Not for external distribution.</div>
   <div id="foot-asof"></div></div></footer>
@@ -369,6 +412,7 @@ function readHash(){
   if(a && (a==='ALL'||accById(a))) state.account = a;
 }
 function writeHash(){
+  if(typeof epcState!=='undefined' && epcState.active) return;
   const p = new URLSearchParams();
   if(state.market!=='ALL') p.set('market',state.market);
   if(state.account!=='ALL') p.set('account',state.account);
@@ -435,7 +479,7 @@ function filterOptions(key){
   return [...m.entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
 }
 function renderFilters(){
-  document.querySelectorAll('.msel').forEach(el=>{
+  document.querySelectorAll('.msel[data-filter]').forEach(el=>{
     const key = el.dataset.filter, set = state.filters[key], opts = filterOptions(key);
     // drop selections that no longer exist in this scope
     [...set].forEach(v=>{ if(!opts.some(o=>o[0]===v)) set.delete(v); });
@@ -652,6 +696,7 @@ function setScope(market,account){
 
 /* ---------------- events ---------------- */
 document.addEventListener('click', e=>{
+  if(epcClick(e)) return;
   const t = e.target;
   const seg = t.closest('#market-seg button'); if(seg) return setScope(seg.dataset.market);
   const card = t.closest('.mkt-card'); if(card) return setScope(state.market===card.dataset.market?'ALL':card.dataset.market);
@@ -674,6 +719,8 @@ document.addEventListener('click', e=>{
 document.addEventListener('change', e=>{
   const t = e.target;
   if(t.id==='account-select') return setScope(undefined,t.value);
+  const ebox = t.closest('#epc-filterbar .msel-panel input[type=checkbox]');
+  if(ebox){ const set = epcState.filters[ebox.closest('.msel').dataset.efilter]; ebox.checked? set.add(ebox.value) : set.delete(ebox.value); return epcRenderAll(); }
   const box = t.closest('.msel-panel input[type=checkbox]');
   if(box){ const key = box.closest('.msel').dataset.filter, set = state.filters[key];
     box.checked? set.add(box.value) : set.delete(box.value);
@@ -681,9 +728,169 @@ document.addEventListener('change', e=>{
 });
 document.addEventListener('input', e=>{ if(e.target.id==='table-search'){ tableSearch=e.target.value; renderTable(); } });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeDrawer(); });
-window.addEventListener('hashchange', ()=>{ const m=state.market,a=state.account; readHash(); if(m!==state.market||a!==state.account) renderAll(); });
+window.addEventListener('hashchange', ()=>{ if(location.hash==='#epc'){ if(!epcState.active) enterEpc(); return; } if(epcState.active){ exitEpc(); return; } const m=state.market,a=state.account; readHash(); if(m!==state.market||a!==state.account) renderAll(); });
 
+/* ---------------- EPC research view ---------------- */
+const EPC = /*__EPC__*/null;
+const EPC_P = EPC.projects;
+const epcState = {filters:{firm:new Set(),region:new Set(),country:new Set(),status_group:new Set(),evidence_group:new Set()}, search:'', open:{}, sort:{key:'firm',dir:1}, active:false};
+const EPC_FILTERS = [['firm','EPCM firm'],['region','Region'],['country','Country'],['status_group','Project status'],['evidence_group','Evidence']];
+const EPC_REGIONS = ['Europe','North America','Asia','Middle East','Europe / Asia'];
+const evClass = g => ({'Confirmed':'High','Acknowledged':'Medium','Public + internal':'Medium','Provisional':'Low','Not verified':'Low','Internal only':'Internal'}[g]||'Low');
+const stClass = g => ({'Active':'open','Completed / reference':'monitor','Announced':'open'}[g]||'verify');
+function epcFiltered(){
+  const f = epcState.filters, q = epcState.search.toLowerCase();
+  return EPC_P.filter(p=>{
+    for(const [k] of EPC_FILTERS){ if(f[k].size && !f[k].has(p[k])) return false; }
+    if(q && ![p.firm,p.customer,p.project,p.country,p.services,p.partners].join(' ').toLowerCase().includes(q)) return false;
+    return true; });
+}
+function epcOptions(key){ return [...new Set(EPC_P.map(p=>p[key]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b))); }
+function epcRenderFilters(){
+  const el = document.getElementById('epc-filterbar');
+  const btns = EPC_FILTERS.map(([k,label])=>{
+    const set = epcState.filters[k], opts = epcOptions(k);
+    return `<div class="msel" data-efilter="${k}"><button class="msel-btn ${set.size?'active-filter':''}" type="button">${esc(label)}${set.size?` <span class="chip-count">${set.size}</span>`:''}</button>
+      <div class="msel-panel">${opts.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${set.has(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></div>`; }).join('');
+  const open = [...el.querySelectorAll('.msel.open')].map(m=>m.dataset.efilter);
+  el.innerHTML = `<span class="fb-label">Filters</span>${btns}<button class="btn-clear-all" id="btn-epc-clear" type="button">Clear filters</button><span class="result-count" id="epc-count"></span>`;
+  open.forEach(k=>{ const m = el.querySelector(`.msel[data-efilter="${k}"]`); if(m) m.classList.add('open'); });
+  document.getElementById('epc-count').textContent = `${epcFiltered().length} of ${EPC_P.length} projects`;
+}
+function epcByFirm(ps){ const m = {}; ps.forEach(p=>(m[p.firm]=m[p.firm]||[]).push(p)); return m; }
+function epcRenderKPIs(){
+  const ps = epcFiltered(), firms = new Set(ps.map(p=>p.firm)), cust = new Set(ps.map(p=>p.customer.replace(/^Undisclosed.*/,'Undisclosed')));
+  const active = ps.filter(p=>p.status_group==='Active'||p.status_group==='Announced').length;
+  const conf = ps.filter(p=>p.evidence_group==='Confirmed').length, weak = ps.filter(p=>['Provisional','Not verified','Internal only'].includes(p.evidence_group)).length;
+  document.getElementById('epc-kpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-value">${firms.size}</div><div class="kpi-label">EPCM firms</div><div class="kpi-sub">${[...new Set(ps.map(p=>p.country))].length} countries</div></div>
+    <div class="kpi-card"><div class="kpi-value">${ps.length}</div><div class="kpi-label">Projects</div><div class="kpi-sub">${cust.size} customers</div></div>
+    <div class="kpi-card"><div class="kpi-value">${active}</div><div class="kpi-label">Active or announced</div><div class="kpi-sub">${ps.filter(p=>p.status_group==='Completed / reference').length} completed / reference</div></div>
+    <div class="kpi-card"><div class="kpi-value">${conf}</div><div class="kpi-label">Publicly confirmed</div><div class="kpi-sub">${weak} provisional, unverified or internal</div></div>
+    <div class="kpi-card"><div class="kpi-value">${ps.filter(p=>p.account_id).length}</div><div class="kpi-label">At dashboard accounts</div><div class="kpi-sub">customers that are also pharma accounts</div></div>`;
+}
+function epcRenderMatrix(){
+  const ps = epcFiltered(), by = epcByFirm(ps);
+  const regs = EPC_REGIONS.filter(r=>ps.some(p=>p.region===r));
+  document.getElementById('epc-matrix-head').innerHTML = `<th class="acct-col">EPCM firm</th>${regs.map(r=>`<th>${esc(r)}</th>`).join('')}<th>Projects</th>`;
+  const rows = Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b));
+  document.getElementById('epc-matrix-body').innerHTML = rows.length ? rows.map(f=>`<tr><td class="acct-cell">${esc(f)}<small>${[...new Set(by[f].map(p=>p.country))].slice(0,4).join(' · ')}${new Set(by[f].map(p=>p.country)).size>4?' …':''}</small></td>
+    ${regs.map(r=>{ const n = by[f].filter(p=>p.region===r).length; return `<td class="fit-cell f${n?(n>=4?3:(n>=2?2:1)):0}" ${n?`data-efirm="${esc(f)}" data-eregion="${esc(r)}"`:''}>${n||'·'}</td>`; }).join('')}<td>${by[f].length}</td></tr>`).join('')
+    : `<tr><td colspan="${regs.length+2}" class="empty">No projects match the filters.</td></tr>`;
+}
+function epcProjRow(p){
+  return `<tr class="row" data-epcproj="${esc(p.id)}"><td>${esc(p.customer.replace(/^Undisclosed.*/,'Undisclosed'))}</td><td>${esc(p.project)}</td><td>${esc(p.country)}</td><td>${esc(p.size||'n/d')}</td><td><span class="tag ${stClass(p.status_group)}">${esc(p.status_group)}</span></td><td><span class="conf ${evClass(p.evidence_group)}">${esc(p.evidence_group)}</span></td></tr>`;
+}
+function epcRenderFirms(){
+  const ps = epcFiltered(), by = epcByFirm(ps);
+  const firms = Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b));
+  document.getElementById('epc-firms-list').innerHTML = firms.length ? firms.map((f,i)=>{
+    const rs = by[f], open = !!epcState.open[f] || (epcState.filters.firm.size===1);
+    const act = rs.filter(p=>p.status_group==='Active'||p.status_group==='Announced').length;
+    const conf = rs.filter(p=>p.evidence_group==='Confirmed').length, prov = rs.some(p=>p.firm_provisional), internal = rs.some(p=>p.internal);
+    const countries = [...new Set(rs.map(p=>p.country))], custs = [...new Set(rs.map(p=>p.customer.replace(/^Undisclosed.*/,'Undisclosed')))];
+    const svc = [...new Set(rs.map(p=>p.services).filter(x=>x&&!/to verify|Internal engagement/i.test(x)))].slice(0,5);
+    return `<div class="acct-card ${open?'open':''}" data-epcfirm="${esc(f)}">
+      <div class="acct-card-head"><div class="ach-left"><div class="acct-num">${i+1}</div><div><div class="acct-name">${esc(f)}</div>
+        <div class="acct-quicksum">${rs.length} project${rs.length===1?'':'s'} &middot; ${act} active &middot; ${custs.length} customer${custs.length===1?'':'s'} &middot; ${esc(countries.slice(0,5).join(', '))}${countries.length>5?' …':''}</div></div></div>
+        <div><span class="conf High">${conf} confirmed</span>${prov?'<span class="conf Low">provisional links</span>':''}${internal?'<span class="conf Internal">internal leads</span>':''}<span class="chev">&#9656;</span></div></div>
+      <div class="acct-card-body">
+        <div class="sub-h">Customers</div>
+        <p>${custs.map(c=>{ const p = rs.find(x=>x.customer.replace(/^Undisclosed.*/,'Undisclosed')===c&&x.account_id); return esc(c)+(p?` <button class="btn-link" type="button" data-goacct="${esc(p.account_id)}">(open account)</button>`:''); }).join(' &middot; ')}</p>
+        ${svc.length?`<div class="sub-h">Services seen</div><p>${svc.map(esc).join('; ')}</p>`:''}
+        <div class="sub-h">Projects</div>
+        <div style="overflow-x:auto"><table class="site-table"><thead><tr><th>Customer</th><th>Project</th><th>Country</th><th>Size</th><th>Status</th><th>Evidence</th></tr></thead><tbody>${rs.map(epcProjRow).join('')}</tbody></table></div>
+      </div></div>`; }).join('') : '<div class="empty">No EPCM firms match the filters.</div>';
+}
+const EPC_COLS = [['firm','EPCM firm'],['customer','Customer'],['project','Project'],['region','Region'],['country','Country'],['size','Size'],['start','Start'],['go_live','Go live'],['status','Status'],['evidence','Evidence']];
+function epcRows(){
+  const rows = epcFiltered().slice(), k = epcState.sort.key, d = epcState.sort.dir;
+  rows.sort((a,b)=>String(a[k]||'').localeCompare(String(b[k]||''))*d);
+  return rows;
+}
+function epcRenderTable(){
+  document.getElementById('epc-thead').innerHTML = EPC_COLS.map(([k,l])=>`<th data-epcsort="${k}">${l}${epcState.sort.key===k?(epcState.sort.dir>0?' ▲':' ▼'):''}</th>`).join('');
+  const rows = epcRows();
+  document.getElementById('epc-tbody').innerHTML = rows.map(p=>`<tr data-epcproj="${esc(p.id)}">${EPC_COLS.map(([k])=>`<td>${esc(p[k]||'')}</td>`).join('')}</tr>`).join('');
+  document.getElementById('epc-rowcount').textContent = `${rows.length} record(s)`;
+}
+function epcRenderAll(){ epcRenderFilters(); epcRenderKPIs(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); }
+function epcOpenProject(id){
+  const p = EPC_P.find(x=>x.id===id); if(!p) return;
+  const kv = (l,v)=>`<div class="kv"><b>${l}</b>${v?esc(v):'n/d'}</div>`;
+  openDrawer(esc(p.project), `${esc(p.firm)} &middot; ${esc(p.customer.replace(/^Undisclosed.*/,'Undisclosed'))} &middot; ${esc(p.country)}`,
+    `${p.internal==='only'?'<p><span class="conf Internal">Internal lead</span> Not publicly verified. Use for account planning only; do not present externally as a confirmed award.</p>':''}
+     <h4>Overview</h4><div class="kv-grid">${kv('EPCM firm',p.firm)}${kv('Customer',p.customer)}${kv('Region',p.region)}${kv('Country',p.country)}${kv('Project size',p.size)}${kv('Start',p.start)}${kv('Go live',p.go_live)}${kv('Last verified',p.verified)}</div>
+     <h4>Status and evidence</h4><p><span class="tag ${stClass(p.status_group)}">${esc(p.status_group)}</span> ${esc(p.status)}</p>
+     <p><span class="conf ${evClass(p.evidence_group)}">${esc(p.evidence_group)}</span> ${esc(p.evidence)}${p.firm_provisional?' (EPCM attribution provisional)':''}</p>
+     ${p.services?`<h4>Services offered</h4><p>${esc(p.services)}</p>`:''}
+     ${p.partners?`<h4>Known delivery partners</h4><p>${esc(p.partners)}</p>`:''}
+     ${p.comments?`<h4>Comments</h4><p>${esc(p.comments)}</p>`:''}
+     ${p.notes?`<h4>Verification notes</h4><p>${esc(p.notes)}</p>`:''}
+     <h4>Source</h4>${p.url?`<div class="src-item"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.source_title||p.url)}</a>${p.source_quality?`<br><span style="color:var(--ink-soft)">${esc(p.source_quality)}</span>`:''}${p.attribution_source?`<br><span style="color:var(--ink-soft)">EPCM attribution: ${esc(p.attribution_source)}</span>`:''}</div>`:'<p>No public source (internal evidence).</p>'}
+     ${p.account_id?`<h4>Dashboard account</h4><p><button class="btn-primary" type="button" data-goacct="${esc(p.account_id)}">Open ${esc(accName(p.account_id))} in the dashboard</button></p>`:''}`);
+}
+function epcOpenCell(firm,region){
+  const ps = epcFiltered().filter(p=>p.firm===firm&&p.region===region);
+  openDrawer(esc(firm), `${esc(region)} &middot; ${ps.length} project${ps.length===1?'':'s'}`,
+    ps.map(p=>`<div class="opp-mini" data-epcproj="${esc(p.id)}"><div class="om-title">${esc(p.project)}</div><div class="om-meta">${esc(p.customer.replace(/^Undisclosed.*/,'Undisclosed'))} &middot; ${esc(p.country)} &middot; ${esc(p.size||'size n/d')}</div>
+      <div style="margin-top:5px"><span class="tag ${stClass(p.status_group)}">${esc(p.status_group)}</span><span class="conf ${evClass(p.evidence_group)}">${esc(p.evidence_group)}</span></div></div>`).join(''));
+}
+async function epcExport(){
+  const cols = ['EPCM firm','Provisional attribution','Region','Country','Customer','Project','Project size','Start','Go live','Services','Delivery partners','Status','Evidence','Evidence group','Source URL','Source title','Source quality','Last verified','EPCM attribution source','Comments','Verification notes'];
+  const rows = epcRows().map(p=>[p.firm,p.firm_provisional?'yes':'',p.region,p.country,p.customer,p.project,p.size,p.start,p.go_live,p.services,p.partners,p.status,p.evidence,p.evidence_group,p.url,p.source_title,p.source_quality,p.verified,p.attribution_source,p.comments,p.notes]);
+  const blob = new Blob([[cols.join(',')].concat(rows.map(r=>r.map(csvCell).join(','))).join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const name = 'orise-epcm-projects.csv';
+  if(window.claude && typeof window.claude.use==='function'){
+    try{ const dl = await window.claude.use('downloads'); if(dl){ await dl.save({filename:name,data:blob}); return; } }catch(e){ return; }
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href=url; a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+function enterEpc(){
+  epcState.active = true;
+  ['scope-bar','dash-main'].forEach(id=>document.getElementById(id).hidden = true);
+  document.getElementById('epc-view').hidden = false;
+  document.getElementById('tab-epc').classList.add('active');
+  epcRenderAll();
+  try{ history.replaceState(null,'','#epc'); }catch(e){}
+  window.scrollTo(0,0);
+}
+function exitEpc(){
+  epcState.active = false;
+  ['scope-bar','dash-main'].forEach(id=>document.getElementById(id).hidden = false);
+  document.getElementById('epc-view').hidden = true;
+  document.getElementById('tab-epc').classList.remove('active');
+  if(mapOK) setTimeout(()=>map.invalidateSize(),50);
+  writeHash();
+}
+function epcClick(e){
+  const t = e.target;
+  if(t.closest('#tab-epc')){ e.preventDefault(); enterEpc(); return true; }
+  const tab = t.closest('nav.tabs a');
+  if(tab && epcState.active){ e.preventDefault(); exitEpc(); const el = document.querySelector(tab.getAttribute('href')); if(el) el.scrollIntoView(); return true; }
+  if(t.closest('[data-epc-back]')){ e.preventDefault(); exitEpc(); window.scrollTo(0,0); return true; }
+  const go = t.closest('[data-goacct]');
+  if(go){ closeDrawer(); const id = go.dataset.goacct; exitEpc(); setScope('ALL', id); const el = document.getElementById('accounts-section'); if(el) el.scrollIntoView(); return true; }
+  const proj = t.closest('[data-epcproj]'); if(proj){ epcOpenProject(proj.dataset.epcproj); return true; }
+  const cell = t.closest('.fit-cell[data-efirm]'); if(cell){ epcOpenCell(cell.dataset.efirm, cell.dataset.eregion); return true; }
+  const head = t.closest('.acct-card-head');
+  if(head && head.parentElement.dataset.epcfirm){ const c = head.parentElement; c.classList.toggle('open'); epcState.open[c.dataset.epcfirm] = c.classList.contains('open'); return true; }
+  const th = t.closest('#epc-thead th'); if(th){ const k = th.dataset.epcsort; epcState.sort = {key:k, dir:epcState.sort.key===k?-epcState.sort.dir:1}; epcRenderTable(); return true; }
+  if(t.id==='btn-epc-export'){ epcExport(); return true; }
+  if(t.id==='btn-epc-clear'){ Object.values(epcState.filters).forEach(s=>s.clear()); epcState.search=''; document.getElementById('epc-search').value=''; epcRenderAll(); return true; }
+  const mb = t.closest('#epc-filterbar .msel-btn');
+  if(mb){ const m = mb.parentElement, was = m.classList.contains('open'); document.querySelectorAll('#epc-filterbar .msel').forEach(x=>x.classList.remove('open')); if(!was) m.classList.add('open'); return true; }
+  if(epcState.active && !t.closest('#epc-filterbar .msel-panel')) document.querySelectorAll('#epc-filterbar .msel.open').forEach(x=>x.classList.remove('open'));
+  return false;
+}
+
+document.getElementById('epc-source').textContent = EPC.source_file;
+document.getElementById('epc-asof').textContent = EPC.as_of;
+document.getElementById('epc-method-panel').innerHTML = EPC.method_html;
+document.addEventListener('input', e=>{ if(e.target.id==='epc-search'){ epcState.search = e.target.value; epcRenderKPIs(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); document.getElementById('epc-count').textContent = `${epcFiltered().length} of ${EPC_P.length} projects`; } });
 readHash(); initMap(); renderAll();
+if(location.hash==='#epc') enterEpc();
 </script>
 </body>
 </html>

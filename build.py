@@ -30,6 +30,51 @@ def canon(name):
     return base, re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
 
 
+def epc_payload(account_ids, shared):
+    """EPC research data for the EPC view. In the shared (artifact) build, rows that rest on internal evidence only
+    are withheld and the internal wording on 'public + internal' rows is replaced, because the matrix says they are
+    not suitable for public attribution."""
+    d = json.load(open(ROOT / "data" / "epc.json"))
+    projects, withheld = [], 0
+    for p in d["projects"]:
+        p = dict(p)
+        if p["account_id"] not in account_ids:
+            p["account_id"] = None
+        if shared and p["internal"] == "only":
+            withheld += 1
+            continue
+        if shared and p["internal"] == "corroborated":
+            p.update(comments="Public involvement acknowledged; internal corroboration is not shown in the shared version.",
+                     notes="Public involvement acknowledged. Internal notes are not shown in the shared version.",
+                     services="Detailed scope to verify", status="Status to verify", status_group="Status to verify",
+                     evidence="Project involvement publicly acknowledged", evidence_group="Acknowledged", internal="")
+        if shared:  # drop any remaining sentence that cites internal correspondence
+            for k in ("comments", "notes"):
+                p[k] = " ".join(s for s in re.split(r"(?<=[.!?])\s+", p[k]) if not re.search(r"internal (correspondence|email|source)", s, re.I))
+        projects.append(p)
+    counts = {}
+    for p in projects:
+        counts[p["evidence_group"]] = counts.get(p["evidence_group"], 0) + 1
+    method = (
+        "<p>Built from the Global EPCM Pharma Project Matrix (second draft, 19 October 2026): one row per project with the EPCM firm, customer, size, dates, services, status, evidence level and source. "
+        "Cell text is shown as written; the filters group the free-text status and evidence into a few values.</p>"
+        "<ul><li><b>Confirmed</b>: the firm's role or award is publicly stated on a first-party page or in trade press (%d rows).</li>"
+        "<li><b>Acknowledged</b>: the firm is named on a project but the scope is not described (%d).</li>"
+        "<li><b>Provisional</b>: the customer and project are public but the EPCM attribution is a working assumption, marked '(?)' in the matrix (%d).</li>"
+        "<li><b>Not verified</b>: sector activity is public but no named project is verified (%d).</li>"
+        "<li><b>Public + internal</b> and <b>Internal only</b>: rows that rely on internal correspondence. The matrix says not to present them externally as confirmed awards (%d and %d).</li></ul>"
+        "<p>Status groups: <b>Active</b> (in delivery, awarded, under construction), <b>Announced</b>, <b>Completed / reference</b> (portfolio and case-study projects) and <b>Status to verify</b>. Many rows are reference projects, so the list shows who has worked on what, not live opportunities. "
+        "Customers that are also pharma accounts in the dashboard link to the account view. Project sizes are as stated by the source and are not converted.</p>"
+        % (counts.get("Confirmed", 0), counts.get("Acknowledged", 0), counts.get("Provisional", 0), counts.get("Not verified", 0),
+           counts.get("Public + internal", 0), counts.get("Internal only", 0))
+    )
+    if shared and withheld:
+        method += "<p><b>Shared version:</b> %d internal-only BD leads are not shown, and the internal wording on 2 public + internal rows is replaced. They are in the full version of the file in the repository.</p>" % withheld
+    elif not shared:
+        method += "<p><b>Internal leads</b> are flagged in orange. Keep this version internal.</p>"
+    return {"projects": projects, "as_of": d["as_of"], "source_file": d["source_file"], "method_html": method}
+
+
 def main():
     accounts = {}      # canonical id -> {id,name,markets:{M:{...}}}
     sites = []
@@ -101,17 +146,21 @@ def main():
             "Legacy system modernization and migration", "Lifecycle support and managed services"],
     }
     logo = (ROOT / "src" / "logo.txt").read_text().strip()
-    html = (ROOT / "src" / "template.html").read_text()
-    html = html.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    html = html.replace("__LOGO__", logo)
-    html = html.replace("/*__BASEMAP__*/null", (ROOT / "data" / "basemap.json").read_text().strip())
-    html = html.replace("/*__LEAFLET_CSS__*/", (ROOT / "src" / "leaflet.css").read_text())
+    base = (ROOT / "src" / "template.html").read_text()
+    base = base.replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+    base = base.replace("__LOGO__", logo)
+    base = base.replace("/*__BASEMAP__*/null", (ROOT / "data" / "basemap.json").read_text().strip())
+    base = base.replace("/*__LEAFLET_CSS__*/", (ROOT / "src" / "leaflet.css").read_text())
+    account_ids = {a["id"] for a in data["accounts"]}
     out = ROOT / "Orise-Global-Pharma-Investment-Dashboard.html"
+    # Full version (repo / standalone file): every EPC row, internal leads flagged
+    html = base.replace("/*__EPC__*/null", json.dumps(epc_payload(account_ids, shared=False), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
     out.write_text(html)
-    # Claude Artifact variant: body-only page (the platform adds the document skeleton)
-    title = re.search(r"<title>.*?</title>", html, re.S).group(0)
-    style = re.search(r"<style>.*?</style>", html, re.S).group(0)
-    body = re.search(r"<body>(.*)</body>", html, re.S).group(1)
+    # Claude Artifact variant (shared by link): body-only page, internal-only EPC leads withheld
+    shared = base.replace("/*__EPC__*/null", json.dumps(epc_payload(account_ids, shared=True), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+    title = re.search(r"<title>.*?</title>", shared, re.S).group(0)
+    style = re.search(r"<style>.*?</style>", shared, re.S).group(0)
+    body = re.search(r"<body>(.*)</body>", shared, re.S).group(1)
     (ROOT / "dist").mkdir(exist_ok=True)
     (ROOT / "dist" / "artifact.html").write_text(title + "\n" + style + "\n" + body)
     multi = [a["name"] for a in data["accounts"] if len(a["markets"]) > 1]
