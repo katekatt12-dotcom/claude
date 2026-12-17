@@ -10,3 +10,6 @@ One dashboard for the US, DACH and China pharma investment landscapes. Pick a **
 
 ## Refreshing data
 Edit or replace a file in `data/`, then run `python3 build.py`. FX rates are in `build.py` (`FX_EUR_PER_USD`).
+
+## Updates layer
+`data/updates/<date>.json` (written by `updates/make_update_*.py`) holds new projects and status changes found after a market's last research pass. `build.py` merges it into each market's data, marks the records New or Updated, and lists them at the top of Gaps & Methodology. Sources in it come from search-result summaries and should be spot-checked.

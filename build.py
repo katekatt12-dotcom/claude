@@ -30,6 +30,43 @@ def canon(name):
     return base, re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
 
 
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def apply_updates(market_id, d, items):
+    """Merge data/updates/*.json (new sites, accounts, patches) into one market's native data."""
+    for f in sorted((ROOT / "data" / "updates").glob("*.json")):
+        u = json.load(open(f))
+        m = u["markets"].get(market_id)
+        if not m:
+            continue
+        have = {a["id"] for a in d["accounts"]}
+        d["accounts"] += [a for a in m.get("accounts", []) if a["id"] not in have]
+        for s in m.get("sites", []):
+            s = dict(s)
+            s.setdefault("id", slug(s["account"] + " " + s["site_name"])[:70])
+            s["added"] = u["date"]
+            d["sites"].append(s)
+            items.append({"date": u["date"], "market": market_id, "kind": "new", "site": s["id"], "account": s["account"], "name": s["site_name"]})
+        by_id = {s["id"]: s for s in d["sites"]}
+        for sid, patch in m.get("patch", {}).items():
+            s = by_id.get(sid)
+            if not s:
+                print("WARNING: patch target not found:", market_id, sid)
+                continue
+            patch = dict(patch)
+            note = patch.pop("updated_note", "")
+            more = patch.pop("add_sources", [])
+            s.update(patch)
+            s["notes"] = ((s.get("notes") or "") + f" | Update {u['date']}: {note}").strip(" |") if note else s.get("notes")
+            s["sources"] = (s.get("sources") or []) + more
+            s["updated"] = u["date"]
+            items.append({"date": u["date"], "market": market_id, "kind": "updated", "site": sid, "account": s["account"], "name": s["site_name"], "text": note})
+        if m.get("as_of"):
+            d["as_of"] = m["as_of"]
+
+
 def epc_payload(account_ids, shared):
     """EPC research data for the EPC view. In the shared (artifact) build, rows that rest on internal evidence only
     are withheld and the internal wording on 'public + internal' rows is replaced, because the matrix says they are
@@ -81,14 +118,18 @@ def main():
     regions = {}       # global region code -> {name, market, country}
     gaps = {}
     as_of = {}
+    update_items = []
+    acct_names = {}
     for m in MARKETS:
         d = json.load(open(ROOT / "data" / m["file"]))
+        apply_updates(m["id"], d, update_items)
         as_of[m["id"]] = d["as_of"]
         gaps[m["id"]] = d["gaps_html"]
         id_map = {}
         for a in d["accounts"]:
             cname, cid = canon(a["name"])
             id_map[a["id"]] = cid
+            acct_names[(m["id"], a["id"])] = cname
             acc = accounts.setdefault(cid, {"id": cid, "name": cname, "markets": {}})
             entry = {
                 "tier": a.get("priority_tier"),
@@ -129,7 +170,7 @@ def main():
                 "project_type": s["project_type"], "modality": s.get("modality") or [],
                 "investment_usd": usd, "investment_display": local, "currency": cur,
                 "jobs": s.get("jobs"), "status": s.get("status"), "expected_start": s.get("expected_start"),
-                "in_window": s.get("in_window"),
+                "in_window": s.get("in_window"), "added": s.get("added"), "updated": s.get("updated"),
                 "opportunity_status": s["opportunity_status"],
                 "technical_scope": s.get("technical_scope"), "orise_fit": s.get("orise_fit") or [],
                 "incumbent_vendors": s.get("incumbent_vendors") or "",
@@ -137,8 +178,14 @@ def main():
             })
     for r in regions.values():
         pass
+    updates = []
+    for f in sorted((ROOT / "data" / "updates").glob("*.json")):
+        u = json.load(open(f))
+        its = [dict(i, site=i["market"].lower() + "-" + i["site"], account_name=acct_names.get((i["market"], i["account"]), i["account"]))
+               for i in update_items if i["date"] == u["date"]]
+        updates.append({"date": u["date"], "label": u["label"], "searched": u["searched"], "no_change": u.get("no_change", {}), "items": its})
     data = {
-        "markets": MARKETS, "accounts": sorted(accounts.values(), key=lambda a: a["name"].lower()),
+        "updates": updates, "markets": MARKETS, "accounts": sorted(accounts.values(), key=lambda a: a["name"].lower()),
         "sites": sites, "regions": regions, "gaps": gaps, "as_of": as_of, "fx_note": FX_NOTE,
         "offering_areas": [
             "SCADA / process control and automation", "MES implementation and integration",

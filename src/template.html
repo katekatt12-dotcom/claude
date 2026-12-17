@@ -202,6 +202,11 @@ table.master-table{width:100%;border-collapse:collapse;font-size:12.5px;min-widt
 
 [hidden]{display:none!important}
 nav.tabs a.active{color:var(--white);border-bottom-color:var(--blue);background:rgba(255,255,255,.06)}
+.tag.new{background:var(--orange);color:#fff}
+.tag.upd{background:var(--mint);color:var(--teal-dark)}
+.upd-list{margin:6px 0 14px;padding-left:18px}
+.upd-list li{margin:4px 0;cursor:pointer}
+.upd-list li:hover{color:var(--blue)}
 .tag.verify{background:rgba(255,149,0,.16);color:#8a4b00}
 .conf.Internal{background:rgba(255,149,0,.18);color:#8a4b00}
 .acct-card-head .conf{margin-left:6px}
@@ -385,6 +390,7 @@ const fmtUSD = n => { if(n===null||n===undefined) return 'n/d';
   if(n>=1e9) return '$'+(n/1e9).toFixed(n>=1e10?0:2).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'B';
   if(n>=1e6) return '$'+Math.round(n/1e6).toLocaleString()+'M';
   return '$'+Math.round(n).toLocaleString(); };
+const newTag = s => s.added?'<span class="tag new">New</span>':(s.updated?'<span class="tag upd">Updated</span>':'');
 const oppClass = s => s==='OPEN OPPORTUNITY'?'open':(s==='Monitor'?'monitor':'closed');
 const oppLabel = s => s==='OPEN OPPORTUNITY'?'Open':s;
 const strengthRank = s => ({Strong:3,Moderate:2,Weak:1}[s]||0);
@@ -539,7 +545,7 @@ function renderSide(){
   el.innerHTML = `<h3>${ss.length} site${ss.length===1?'':'s'} in view</h3>` + (ss.length? ss.map(s=>`
     <div class="opp-mini" data-site="${esc(s.id)}"><div class="om-title">${esc(accName(s.account))} — ${esc(s.site_name)}</div>
       <div class="om-meta">${esc(s.city)}, ${esc(regName(s.region))} &middot; ${fmtUSD(s.investment_usd)}</div>
-      <div style="margin-top:5px"><span class="tag mk">${esc(MKT_NAME[s.market])}</span><span class="tag ${s.project_type}">${s.project_type}</span><span class="tag ${oppClass(s.opportunity_status)}">${oppLabel(s.opportunity_status)}</span></div></div>`).join('')
+      <div style="margin-top:5px">${newTag(s)}<span class="tag mk">${esc(MKT_NAME[s.market])}</span><span class="tag ${s.project_type}">${s.project_type}</span><span class="tag ${oppClass(s.opportunity_status)}">${oppLabel(s.opportunity_status)}</span></div></div>`).join('')
     : '<div class="empty">No sites match the current selection and filters.</div>');
 }
 function highlightSide(id){
@@ -631,10 +637,21 @@ async function exportCSV(){
 }
 
 /* ---------------- gaps ---------------- */
+function updatesHtml(){
+  const ups = (DATA.updates||[]); if(!ups.length) return '';
+  return ups.slice().reverse().map(u=>{
+    const items = u.items.filter(i=>state.market==='ALL'||i.market===state.market);
+    const byMkt = {}; items.forEach(i=>(byMkt[i.market]=byMkt[i.market]||[]).push(i));
+    return `<h4 style="margin-top:0">${esc(u.label)} <span style="font-weight:400;color:var(--ink-soft)">(searched ${esc(u.searched)})</span></h4>
+      <p>${items.filter(i=>i.kind==='new').length} new project${items.filter(i=>i.kind==='new').length===1?'':'s'} and ${items.filter(i=>i.kind==='updated').length} status update${items.filter(i=>i.kind==='updated').length===1?'':'s'} in the current selection. Click an item to open it.</p>
+      ${Object.keys(byMkt).map(m=>`<div class="sub-h">${esc(MKT_NAME[m])}</div><ul class="upd-list">${byMkt[m].map(i=>`<li data-site="${esc(i.site)}"><span class="tag ${i.kind==='new'?'new':'upd'}">${i.kind==='new'?'New':'Updated'}</span> ${esc(i.account_name)}: ${esc(i.name)}</li>`).join('')}</ul>`).join('')}
+      ${Object.entries(u.no_change||{}).filter(([m])=>state.market==='ALL'||m===state.market).map(([m,x])=>`<p style="color:var(--ink-soft)"><b>${esc(MKT_NAME[m]||m)}:</b> ${esc(x)}</p>`).join('')}<hr style="border:none;border-top:1px solid var(--border);margin:16px 0">`;
+  }).join('');
+}
 function renderGaps(){
   const ms = MARKETS.filter(m=>state.market==='ALL'||state.market===m.id);
-  document.getElementById('gaps-panel').innerHTML =
-    `<h4 style="margin-top:0">How the three dashboards were combined</h4>
+  document.getElementById('gaps-panel').innerHTML = updatesHtml() +
+    `<h4>How the dashboards were combined</h4>
      <p>This view merges the separate US, DACH and China dashboards into one dataset. Records are unchanged; only the following was normalised: investment shown in <b>USD</b> (original amount and currency kept in each site's detail), one <b>account</b> per pharma customer across markets (e.g. Roche, Sanofi, Novartis), and one shared set of Orise offering areas. ${esc(DATA.fx_note)} Amounts are a floor: many are undisclosed (<i>n/d</i>).</p>
      <p>Data as of: ${ms.map(m=>`${esc(m.short)} — ${esc(DATA.as_of[m.id])}`).join(' &middot; ')}</p>` +
     ms.map(m=>`<hr style="border:none;border-top:1px solid var(--border);margin:18px 0"><h3 style="margin-top:0">${esc(m.name)}</h3>${DATA.gaps[m.id]}`).join('');
@@ -656,7 +673,7 @@ function openSite(id){
   const fit = (s.orise_fit||[]);
   openDrawer(esc(s.site_name_zh? s.site_name+' · '+s.site_name_zh : s.site_name),
     `${esc(a.name)} &middot; ${esc(s.city)}, ${esc(regName(s.region))}, ${esc(s.country)} &middot; ${esc(MKT_NAME[s.market])}`,
-    `<h4>Overview</h4><div class="kv-grid">
+    `${s.added?`<p><span class="tag new">New</span> added in the ${esc(s.added)} update</p>`:(s.updated?`<p><span class="tag upd">Updated</span> status changed in the ${esc(s.updated)} update (see notes)</p>`:'')}<h4>Overview</h4><div class="kv-grid">
       <div class="kv"><b>Project type</b><span class="tag ${s.project_type}">${s.project_type}</span></div>
       <div class="kv"><b>Opportunity</b><span class="tag ${oppClass(s.opportunity_status)}">${esc(s.opportunity_status)}</span></div>
       <div class="kv"><b>Investment (USD)</b>${fmtUSD(s.investment_usd)}</div>
