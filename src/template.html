@@ -23,8 +23,9 @@ button{cursor:pointer}
 
 /* header */
 header.top{background:var(--teal);color:var(--white);padding:20px 0 0}
-.headrow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding-bottom:18px}
-.brand-logo{display:block;height:40px;width:auto}
+.headrow{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:16px 28px;padding-bottom:18px}
+.headrow .asof{margin-left:auto}
+.brand-logo{display:block;height:64px;width:auto}
 .headline h1{color:var(--white);font-size:26px;margin-bottom:4px}
 .headline p{color:var(--mint);font-size:14px;margin:0;max-width:640px}
 .asof{font-size:12px;color:var(--mint);opacity:.9;text-align:right}
@@ -59,7 +60,7 @@ nav.tabs a:hover{color:var(--white);border-bottom-color:var(--blue);background:r
 
 /* KPIs */
 .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:0 0 6px}
-.kpi-card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 20px;border-top:4px solid var(--blue)}
+.kpi-card{background:#D0ECEC;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 20px}
 .kpi-value{font-size:28px;font-weight:800;color:var(--teal);line-height:1.1}
 .kpi-label{font-size:12px;color:var(--ink-soft);margin-top:4px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 .kpi-sub{font-size:12px;color:var(--ink-soft);margin-top:6px}
@@ -98,7 +99,7 @@ section{padding:32px 0;border-top:1px solid var(--border)}
 .map-tools .lbl{font-size:12px;color:var(--ink-soft);font-weight:700}
 .seg-btn{background:var(--white);border:1.5px solid var(--grey);padding:5px 11px;font-size:12.5px;border-radius:6px;color:var(--ink-soft);font-weight:600}
 .seg-btn:hover{border-color:var(--teal)}
-#map{height:620px;border:1px solid var(--border);border-radius:var(--radius);background:#dce7ea;z-index:1}
+#map,#epc-map{height:620px;border:1px solid var(--border);border-radius:var(--radius);background:#dce7ea;z-index:1}
 .map-fail{padding:30px;font-size:13px;color:var(--ink-soft)}
 .map-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-size:12px;color:var(--ink-soft);align-items:center}
 .lg-item{display:flex;align-items:center;gap:6px}
@@ -202,6 +203,7 @@ table.master-table{width:100%;border-collapse:collapse;font-size:12.5px;min-widt
 
 [hidden]{display:none!important}
 nav.tabs a.active{color:var(--white);border-bottom-color:var(--blue);background:rgba(255,255,255,.06)}
+#tab-epc{color:var(--orange)}
 .tag.new{background:var(--orange);color:#fff}
 .tag.upd{background:var(--mint);color:var(--teal-dark)}
 .upd-list{margin:6px 0 14px;padding-left:18px}
@@ -212,17 +214,18 @@ nav.tabs a.active{color:var(--white);border-bottom-color:var(--blue);background:
 .acct-card-head .conf{margin-left:6px}
 footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:20px;font-size:12.5px}
 .fl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-@media(max-width:640px){.kv-grid{grid-template-columns:1fr}.scope .summary{margin-left:0;text-align:left}.wrap{padding:0 16px}#map{height:440px}}
+@media(max-width:640px){.kv-grid{grid-template-columns:1fr}.scope .summary{margin-left:0;text-align:left}.wrap{padding:0 16px}#map,#epc-map{height:440px}}
 </style>
 </head>
 <body>
+
 
 <header class="top">
   <div class="wrap headrow">
     <img class="brand-logo" src="__LOGO__" alt="Orise">
     <div class="headline">
       <h1>Global Pharma Investment Landscape</h1>
-      <p>One view across the US, DACH, China, Italy, Ireland, and Benelux: pick a market and an account to see the relevant manufacturing capital projects and where Orise's automation, MES and digitalization offerings fit.</p>
+      <p id="hdr-sub">One view across the US, DACH, China, Italy, Ireland, and Benelux: pick a market and an account to see the relevant manufacturing capital projects and where Orise's automation, MES and digitalization offerings fit.</p>
     </div>
     <div class="asof" id="asof"></div>
   </div>
@@ -235,8 +238,6 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
 
 <div class="scope" id="scope-bar">
   <div class="wrap">
-    <div><label class="cap">Market</label><div class="seg" id="market-seg"></div></div>
-    <div><label class="cap" for="account-select">Account</label><select class="acct-select" id="account-select"></select></div>
     <div class="summary" id="scope-summary"></div>
   </div>
 </div>
@@ -251,6 +252,8 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
 
     <div class="filterbar" id="filterbar">
       <span class="fb-label">Filters</span>
+      <div class="msel" data-filter="market"><button class="msel-btn" type="button">Market</button><div class="msel-panel"></div></div>
+      <div class="msel" data-filter="account"><button class="msel-btn" type="button">Account</button><div class="msel-panel"></div></div>
       <div class="msel" data-filter="project_type"><button class="msel-btn" type="button">Greenfield / Brownfield</button><div class="msel-panel"></div></div>
       <div class="msel" data-filter="modality"><button class="msel-btn" type="button">Modality</button><div class="msel-panel"></div></div>
       <div class="msel" data-filter="opportunity_status"><button class="msel-btn" type="button">Opportunity Status</button><div class="msel-panel"></div></div>
@@ -318,11 +321,31 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
 <main class="wrap" id="epc-view" hidden>
   <section id="epc-top" style="border-top:none">
     <div class="section-head"><h2>EPCM &amp; EPC Research</h2>
-      <p class="desc">Engineering, procurement and construction management firms and the pharma projects they are publicly linked to. Same layout as the account view: filters, a firm &times; region matrix, one card per firm and a data table. Source: <span id="epc-source"></span>, last verified <span id="epc-asof"></span>. <button class="btn-link" type="button" data-epc-back>Back to the investment dashboard</button></p></div>
+      <p class="desc"><span id="epc-source" hidden></span><span id="epc-asof" hidden></span><button class="btn-link" type="button" data-epc-back>Back to the investment dashboard</button></p></div>
     <div class="kpi-row" id="epc-kpis"></div>
   </section>
   <section id="epc-filter-section">
     <div class="filterbar" id="epc-filterbar"></div>
+    <div class="section-head" style="margin-top:8px"><h2 style="font-size:18px">EPC Project Map</h2>
+      <p class="desc">Every EPC project in the current selection. Marker colour shows the evidence level. A hollow dashed marker means only the country or region is known, so its position is approximate. Click a marker or a card for the full record.</p></div>
+    <div class="map-layout">
+      <div>
+        <div class="map-tools"><span class="lbl">Zoom to:</span>
+          <button class="seg-btn" data-epczoom="ALL">Selection</button>
+          <button class="seg-btn" data-epczoom="EU">Europe</button>
+          <button class="seg-btn" data-epczoom="NA">North America</button>
+          <button class="seg-btn" data-epczoom="AS">Asia</button></div>
+        <div id="epc-map"></div>
+        <div class="map-legend">
+          <div class="lg-item"><span class="dot" style="background:#205369"></span> Confirmed</div>
+          <div class="lg-item"><span class="dot" style="background:#5F82FF"></span> Acknowledged</div>
+          <div class="lg-item"><span class="dot" style="background:#B7B8C0"></span> Provisional / not verified</div>
+          <div class="lg-item"><span class="dot" style="background:#fff;border:3px solid var(--orange)"></span> Internal lead</div>
+          <div class="lg-item"><span class="dot" style="background:#fff;border:2px dashed #205369"></span> Approximate location</div>
+        </div>
+      </div>
+      <div class="side-panel" id="epc-side-panel"></div>
+    </div>
     <div class="section-head" style="margin-top:8px"><h2 style="font-size:18px">Firm &times; Region Matrix</h2>
       <p class="desc">Number of projects per EPCM firm and region. Click a cell to list the projects.</p></div>
     <div class="fit-table-wrap"><table class="fit-table" style="min-width:560px"><thead><tr id="epc-matrix-head"></tr></thead><tbody id="epc-matrix-body"></tbody></table></div>
@@ -353,7 +376,7 @@ footer{background:var(--teal-dark);color:var(--mint);padding:26px 0;margin-top:2
 </main>
 
 <footer><div class="wrap fl">
-  <div>Prepared by Orise Digital for internal sales &amp; business development use. Not for external distribution.</div>
+  <div>Prepared by Kateryna Kilikhevych for internal sales &amp; business development use. Not for external distribution.</div>
   <div id="foot-asof"></div></div></footer>
 
 <div class="overlay" id="overlay"></div>
@@ -377,8 +400,8 @@ const MKT_NAME = Object.fromEntries(MARKETS.map(m=>[m.id,m.short]));
 const ZOOM_BOX = {US:[[24,-125],[49.5,-66]], DACH:[[45.6,5.6],[55.2,17.4]], CN:[[18,73],[50,134]], IT:[[36.4,6.6],[47.2,18.6]], IE:[[51.3,-10.8],[55.5,-5.3]], BX:[[49.4,2.5],[53.6,7.3]]};
 
 /* ---------------- state ---------------- */
-const FILTER_KEYS = ['project_type','modality','opportunity_status','offering_area','region'];
-const state = { market:'ALL', account:'ALL', filters:Object.fromEntries(FILTER_KEYS.map(k=>[k,new Set()])) };
+const FILTER_KEYS = ['market','account','project_type','modality','opportunity_status','offering_area','region'];
+const state = { filters:Object.fromEntries(FILTER_KEYS.map(k=>[k,new Set()])) };
 let tableSort = {key:'account_name', dir:1}, tableSearch = '', accountOpen = {};
 
 /* ---------------- helpers ---------------- */
@@ -398,7 +421,10 @@ const sum = (a,f) => a.reduce((t,x)=>t+(f(x)||0),0);
 const siteLabel = s => s.site_name + (s.site_name_zh?' · '+s.site_name_zh:'');
 
 /* ---------------- scoping and filtering ---------------- */
-function scopeSites(){ return SITES.filter(s=>(state.market==='ALL'||s.market===state.market)&&(state.account==='ALL'||s.account===state.account)); }
+function scopeSites(){
+  const mkt = state.filters.market, acct = state.filters.account;
+  return SITES.filter(s=>(mkt.size===0||mkt.has(s.market))&&(acct.size===0||acct.has(s.account)));
+}
 function filteredSites(){
   const f = state.filters;
   return scopeSites().filter(s=>{
@@ -414,40 +440,30 @@ function filteredSites(){
 function readHash(){
   const p = new URLSearchParams(location.hash.replace(/^#/,''));
   const m = p.get('market'), a = p.get('account');
-  if(m && (m==='ALL'||MARKETS.some(x=>x.id===m))) state.market = m;
-  if(a && (a==='ALL'||accById(a))) state.account = a;
+  if(m && MARKETS.some(x=>x.id===m)) state.filters.market.add(m);
+  if(a && accById(a)) state.filters.account.add(a);
 }
 function writeHash(){
   if(typeof epcState!=='undefined' && epcState.active) return;
   const p = new URLSearchParams();
-  if(state.market!=='ALL') p.set('market',state.market);
-  if(state.account!=='ALL') p.set('account',state.account);
+  if(state.filters.market.size===1) p.set('market',[...state.filters.market][0]);
+  if(state.filters.account.size===1) p.set('account',[...state.filters.account][0]);
   try{ history.replaceState(null,'', p.toString()?'#'+p.toString():location.pathname+location.search); }catch(e){}
 }
 
 /* ---------------- scope bar ---------------- */
 function renderScope(){
-  const seg = document.getElementById('market-seg');
-  const acctScoped = SITES.filter(s=>state.account==='ALL'||s.account===state.account);
-  const opts = [{id:'ALL',label:'All markets'}].concat(MARKETS.map(m=>({id:m.id,label:m.short})));
-  seg.innerHTML = opts.map(o=>{
-    const n = acctScoped.filter(s=>o.id==='ALL'||s.market===o.id).length;
-    return `<button type="button" data-market="${o.id}" class="${state.market===o.id?'active':''}">${o.label}<span class="n">${n}</span></button>`; }).join('');
-  const marketSites = SITES.filter(s=>state.market==='ALL'||s.market===state.market);
-  const counts = {}; marketSites.forEach(s=>counts[s.account]=(counts[s.account]||0)+1);
-  const accs = ACCOUNTS.filter(a=>counts[a.id]);
-  const sel = document.getElementById('account-select');
-  sel.innerHTML = `<option value="ALL">All accounts (${accs.length})</option>` +
-    accs.map(a=>`<option value="${a.id}">${esc(a.name)} (${counts[a.id]})</option>`).join('');
-  sel.value = state.account;
+  // Market and Account filters are now part of the main filterbar
 }
 function renderMarketCards(){
   const row = document.getElementById('mkt-row');
+  const acctFilter = state.filters.account;
+  const mktFilter = state.filters.market;
   row.innerHTML = MARKETS.map(m=>{
-    const ss = SITES.filter(s=>s.market===m.id&&(state.account==='ALL'||s.account===state.account));
+    const ss = SITES.filter(s=>s.market===m.id&&(acctFilter.size===0||acctFilter.has(s.account)));
     const inv = sum(ss,s=>s.investment_usd), open = ss.filter(s=>s.opportunity_status==='OPEN OPPORTUNITY').length;
-    const dim = state.market!=='ALL'&&state.market!==m.id;
-    return `<div class="mkt-card ${state.market===m.id?'active':''} ${dim?'dim':''}" data-market="${m.id}">
+    const dim = mktFilter.size>0&&!mktFilter.has(m.id);
+    return `<div class="mkt-card ${mktFilter.has(m.id)?'active':''} ${dim?'dim':''}" data-market="${m.id}">
       <h3>${esc(m.name)}</h3><div class="row"><div><b>${ss.length}</b>sites</div><div><b>${open}</b>open opps</div><div><b>${fmtUSD(inv)}</b>disclosed</div></div></div>`; }).join('');
 }
 
@@ -467,21 +483,30 @@ function renderKPIs(){
     <div class="kpi-card"><div class="kpi-value">${gf} / ${bf}</div><div class="kpi-label">Greenfield / Brownfield</div>
       <div class="kpi-split"><span class="gf" style="width:${ss.length?gf/ss.length*100:0}%"></span><span class="bf" style="width:${ss.length?bf/ss.length*100:0}%"></span></div>
       <div class="kpi-legend-row"><span><i style="background:var(--aubergine)"></i>Greenfield</span><span><i style="background:var(--blue)"></i>Brownfield</span></div></div>`;
-  const mk = state.market==='ALL'?'All markets':MKT_NAME[state.market], ac = state.account==='ALL'?'all accounts':accName(state.account);
-  document.getElementById('scope-summary').innerHTML = `${esc(mk)} &middot; ${esc(ac)}<br><button class="btn-link" id="btn-reset-scope" type="button">Reset selection</button>`;
+  const mkLabel = [...state.filters.market].map(m=>MKT_NAME[m]).join(', ') || 'All markets';
+  const acLabel = [...state.filters.account].map(a=>accName(a)).join(', ') || 'all accounts';
+  document.getElementById('scope-summary').innerHTML = `${esc(mkLabel)} &middot; ${esc(acLabel)}<br><button class="btn-link" id="btn-reset-scope" type="button">Reset selection</button>`;
 }
 
 /* ---------------- filters ---------------- */
 function filterOptions(key){
   const ss = scopeSites(); const m = new Map();
   const add = (v,l)=>{ if(v!==undefined&&v!==null&&v!=='') m.set(v,l||v); };
-  ss.forEach(s=>{
-    if(key==='project_type') add(s.project_type, s.project_type[0]+s.project_type.slice(1).toLowerCase());
-    else if(key==='opportunity_status') add(s.opportunity_status);
-    else if(key==='region') add(s.region, (state.market==='ALL'?MKT_NAME[s.market]+' · ':'')+regName(s.region));
-    else if(key==='modality') (s.modality||[]).forEach(x=>add(x));
-    else if(key==='offering_area') (s.orise_fit||[]).forEach(x=>add(x.area));
-  });
+  if(key==='market'){
+    MARKETS.forEach(mkt=>add(mkt.id, mkt.short));
+  } else if(key==='account'){
+    const mk = state.filters.market;
+    const present = new Set(SITES.filter(s=>mk.size===0||mk.has(s.market)).map(s=>s.account));
+    ACCOUNTS.filter(a=>present.has(a.id)).forEach(a=>add(a.id, a.name));
+  } else {
+    ss.forEach(s=>{
+      if(key==='project_type') add(s.project_type, s.project_type[0]+s.project_type.slice(1).toLowerCase());
+      else if(key==='opportunity_status') add(s.opportunity_status);
+      else if(key==='region') add(s.region, (state.filters.market.size===0?MKT_NAME[s.market]+' · ':'')+regName(s.region));
+      else if(key==='modality') (s.modality||[]).forEach(x=>add(x));
+      else if(key==='offering_area') (s.orise_fit||[]).forEach(x=>add(x.area));
+    });
+  }
   return [...m.entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
 }
 function renderFilters(){
@@ -572,7 +597,7 @@ function renderMatrix(){
 function renderAccounts(){
   const ss = filteredSites(); const by = {}; ss.forEach(s=>(by[s.account]=by[s.account]||[]).push(s));
   const ids = Object.keys(by).sort((a,b)=>sum(by[b],s=>s.investment_usd)-sum(by[a],s=>s.investment_usd));
-  const single = state.account!=='ALL';
+  const single = state.filters.account.size===1;
   document.getElementById('accounts-list').innerHTML = ids.length ? ids.map((id,i)=>{
     const a = accById(id), sites = by[id];
     const mks = MARKETS.filter(m=>sites.some(s=>s.market===m.id));
@@ -628,7 +653,9 @@ async function exportCSV(){
     (s.orise_fit||[]).map(f=>`${f.area} (${f.strength})`).join(' | '),s.incumbent_vendors||'',
     (s.sources||[]).map(x=>`${x.publisher||''} ${x.date||''} ${x.url||''} [${x.confidence||''}]`).join(' | '),s.notes||'']);
   const blob = new Blob([[cols.join(',')].concat(rows.map(r=>r.map(csvCell).join(','))).join('\r\n')],{type:'text/csv;charset=utf-8;'});
-  const name = 'orise-pharma-'+(state.market==='ALL'?'global':state.market.toLowerCase())+(state.account==='ALL'?'':'-'+state.account)+'.csv';
+  const mkts = state.filters.market.size===0?'global':state.filters.market.size===1?[...state.filters.market][0].toLowerCase():'multi';
+  const accts = state.filters.account.size===0?'':(state.filters.account.size===1?'-'+[...state.filters.account][0]:'-multi');
+  const name = 'orise-pharma-'+mkts+accts+'.csv';
   if(window.claude && typeof window.claude.use==='function'){   // shared as a Claude Artifact: use the downloads capability
     try{ const dl = await window.claude.use('downloads'); if(dl){ await dl.save({filename:name,data:blob}); return; } }catch(e){ return; }
   }
@@ -640,16 +667,16 @@ async function exportCSV(){
 function updatesHtml(){
   const ups = (DATA.updates||[]); if(!ups.length) return '';
   return ups.slice().reverse().map(u=>{
-    const items = u.items.filter(i=>state.market==='ALL'||i.market===state.market);
+    const items = u.items.filter(i=>(state.filters.market.size===0||state.filters.market.has(i.market)));
     const byMkt = {}; items.forEach(i=>(byMkt[i.market]=byMkt[i.market]||[]).push(i));
     return `<h4 style="margin-top:0">${esc(u.label)} <span style="font-weight:400;color:var(--ink-soft)">(searched ${esc(u.searched)})</span></h4>
       <p>${items.filter(i=>i.kind==='new').length} new project${items.filter(i=>i.kind==='new').length===1?'':'s'} and ${items.filter(i=>i.kind==='updated').length} status update${items.filter(i=>i.kind==='updated').length===1?'':'s'} in the current selection. Click an item to open it.</p>
       ${Object.keys(byMkt).map(m=>`<div class="sub-h">${esc(MKT_NAME[m])}</div><ul class="upd-list">${byMkt[m].map(i=>`<li data-site="${esc(i.site)}"><span class="tag ${i.kind==='new'?'new':'upd'}">${i.kind==='new'?'New':'Updated'}</span> ${esc(i.account_name)}: ${esc(i.name)}</li>`).join('')}</ul>`).join('')}
-      ${Object.entries(u.no_change||{}).filter(([m])=>state.market==='ALL'||m===state.market).map(([m,x])=>`<p style="color:var(--ink-soft)"><b>${esc(MKT_NAME[m]||m)}:</b> ${esc(x)}</p>`).join('')}<hr style="border:none;border-top:1px solid var(--border);margin:16px 0">`;
+      ${Object.entries(u.no_change||{}).filter(([m])=>(state.filters.market.size===0||state.filters.market.has(m))).map(([m,x])=>`<p style="color:var(--ink-soft)"><b>${esc(MKT_NAME[m]||m)}:</b> ${esc(x)}</p>`).join('')}<hr style="border:none;border-top:1px solid var(--border);margin:16px 0">`;
   }).join('');
 }
 function renderGaps(){
-  const ms = MARKETS.filter(m=>state.market==='ALL'||state.market===m.id);
+  const ms = state.filters.market.size===0?MARKETS:MARKETS.filter(m=>state.filters.market.has(m.id));
   document.getElementById('gaps-panel').innerHTML = updatesHtml() +
     `<h4>How the dashboards were combined</h4>
      <p>This view merges the separate US, DACH and China dashboards into one dataset. Records are unchanged; only the following was normalised: investment shown in <b>USD</b> (original amount and currency kept in each site's detail), one <b>account</b> per pharma customer across markets (e.g. Roche, Sanofi, Novartis), and one shared set of Orise offering areas. ${esc(DATA.fx_note)} Amounts are a floor: many are undisclosed (<i>n/d</i>).</p>
@@ -703,11 +730,16 @@ function renderAll(opts){
   renderMap(opts.fit); renderSide(); renderMatrix(); renderAccounts(); renderTable(); renderGaps(); writeHash();
 }
 function setScope(market,account){
-  if(market!==undefined) state.market = market;
-  if(account!==undefined) state.account = account;
-  // an account that has no sites in the chosen market -> back to all accounts
-  if(state.account!=='ALL' && !SITES.some(s=>s.account===state.account&&(state.market==='ALL'||s.market===state.market))) state.account='ALL';
-  FILTER_KEYS.forEach(k=>state.filters[k].clear());
+  if(market!==undefined){
+    state.filters.market.clear();
+    if(market!=='ALL') state.filters.market.add(market);
+  }
+  if(account!==undefined){
+    state.filters.account.clear();
+    if(account!=='ALL') state.filters.account.add(account);
+  }
+  // clear other filters
+  ['project_type','modality','opportunity_status','offering_area','region'].forEach(k=>state.filters[k].clear());
   renderAll();
 }
 
@@ -715,8 +747,13 @@ function setScope(market,account){
 document.addEventListener('click', e=>{
   if(epcClick(e)) return;
   const t = e.target;
-  const seg = t.closest('#market-seg button'); if(seg) return setScope(seg.dataset.market);
-  const card = t.closest('.mkt-card'); if(card) return setScope(state.market===card.dataset.market?'ALL':card.dataset.market);
+  const card = t.closest('.mkt-card'); if(card){
+    const m = card.dataset.market;
+    if(state.filters.market.has(m)) state.filters.market.delete(m);
+    else state.filters.market.add(m);
+    ['project_type','modality','opportunity_status','offering_area','region'].forEach(k=>state.filters[k].clear());
+    return renderAll();
+  }
   if(t.id==='btn-reset-scope') return setScope('ALL','ALL');
   const zb = t.closest('[data-zoom]'); if(zb) return zoomMap(zb.dataset.zoom);
   if(t.closest('#drawer-close')||t.id==='overlay') return closeDrawer();
@@ -735,7 +772,6 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('change', e=>{
   const t = e.target;
-  if(t.id==='account-select') return setScope(undefined,t.value);
   const ebox = t.closest('#epc-filterbar .msel-panel input[type=checkbox]');
   if(ebox){ const set = epcState.filters[ebox.closest('.msel').dataset.efilter]; ebox.checked? set.add(ebox.value) : set.delete(ebox.value); return epcRenderAll(); }
   const box = t.closest('.msel-panel input[type=checkbox]');
@@ -745,7 +781,7 @@ document.addEventListener('change', e=>{
 });
 document.addEventListener('input', e=>{ if(e.target.id==='table-search'){ tableSearch=e.target.value; renderTable(); } });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeDrawer(); });
-window.addEventListener('hashchange', ()=>{ if(location.hash==='#epc'){ if(!epcState.active) enterEpc(); return; } if(epcState.active){ exitEpc(); return; } const m=state.market,a=state.account; readHash(); if(m!==state.market||a!==state.account) renderAll(); });
+window.addEventListener('hashchange', ()=>{ if(location.hash==='#epc'){ if(!epcState.active) enterEpc(); return; } if(epcState.active){ exitEpc(); return; } const m=new Set(state.filters.market),a=new Set(state.filters.account); readHash(); if(![...m].every(x=>state.filters.market.has(x))||![...state.filters.market].every(x=>m.has(x))||![...a].every(x=>state.filters.account.has(x))||![...state.filters.account].every(x=>a.has(x))) renderAll(); });
 
 /* ---------------- EPC research view ---------------- */
 const EPC = /*__EPC__*/null;
@@ -831,7 +867,72 @@ function epcRenderTable(){
   document.getElementById('epc-tbody').innerHTML = rows.map(p=>`<tr data-epcproj="${esc(p.id)}">${EPC_COLS.map(([k])=>`<td>${esc(p[k]||'')}</td>`).join('')}</tr>`).join('');
   document.getElementById('epc-rowcount').textContent = `${rows.length} record(s)`;
 }
-function epcRenderAll(){ epcRenderFilters(); epcRenderKPIs(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); }
+const EPC_LOC = {"epc-1":[52.158,4.49,"c"],"epc-2":[39.5,-98.35,"r"],"epc-3":[50.8,8.77,"c"],"epc-4":[46.948,7.447,"c"],"epc-5":[50.8,8.77,"c"],"epc-6":[47.19,7.37,"c"],"epc-7":[51.0,10.3,"r"],"epc-8":[46.8,8.2,"r"],"epc-9":[47.54,7.95,"c"],"epc-10":[51.83,12.24,"c"],"epc-11":[48.53,11.51,"c"],"epc-12":[50.02,8.7,"c"],"epc-13":[41.01,28.98,"c"],"epc-14":[48.15,16.7,"c"],"epc-15":[33.745,-117.826,"c"],"epc-16":[39.5,-98.35,"r"],"epc-17":[40.76,-111.89,"c"],"epc-18":[42.96,-85.67,"c"],"epc-19":[39.084,-77.153,"c"],"epc-20":[42.346,-71.552,"c"],"epc-21":[42.49,-71.276,"c"],"epc-22":[53.546,-113.49,"c"],"epc-23":[35.0,103.0,"r"],"epc-24":[51.48,11.97,"c"],"epc-25":[40.048,-86.469,"c"],"epc-26":[56.0,9.5,"r"],"epc-27":[39.0,-95.0,"r"],"epc-28":[42.447,-71.225,"c"],"epc-29":[53.96,-6.4,"c"],"epc-30":[35.48,-79.18,"c"],"epc-31":[35.48,-79.18,"c"],"epc-32":[39.5,-98.35,"r"],"epc-33":[35.651,-78.834,"c"],"epc-34":[37.72,-77.92,"c"],"epc-35":[55.93,12.31,"c"],"epc-36":[55.68,11.09,"c"],"epc-37":[35.65,-78.46,"c"],"epc-38":[55.68,11.09,"c"],"epc-39":[1.29,103.62,"c"],"epc-41":[1.29,103.62,"c"],"epc-42":[37.87,-122.27,"c"],"epc-43":[51.0,10.3,"r"],"epc-44":[49.97,8.06,"c"],"epc-45":[51.9,-8.5,"r"],"epc-47":[51.83,-8.32,"c"],"epc-48":[51.05,3.72,"c"],"epc-49":[39.05,-76.8,"r"],"epc-50":[31.98,120.89,"c"],"epc-54":[53.35,-6.26,"c"],"epc-55":[33.96,-84.02,"c"],"epc-56":[47.56,7.59,"c"],"epc-57":[35.87,139.98,"c"],"epc-58":[56.71,-2.47,"c"],"epc-59":[22.4,39.1,"c"],"epc-60":[39.084,-77.153,"c"],"epc-61":[51.81,-0.03,"c"],"epc-62":[23.6,-102.5,"r"],"epc-53":[[46.6,2.4,"r"],[1.35,103.82,"r"]]};
+let epcMap = null, epcLayer = null, epcMarkers = {};
+const EPC_ZOOM = {EU:[[35,-11],[60,30]], NA:[[24,-125],[56,-66]], AS:[[-1,68],[46,146]]};
+function epcPts(p){
+  const l = EPC_LOC[p.id]; if(!l) return [];
+  return (Array.isArray(l[0])?l:[l]).map(x=>({lat:x[0],lon:x[1],approx:x[2]!=='c'}));
+}
+function epcMarkerStyle(p,approx){
+  const g = p.evidence_group, internal = g==='Internal only';
+  const fill = g==='Confirmed'?'#205369':(g==='Acknowledged'||g==='Public + internal')?'#5F82FF':'#B7B8C0';
+  if(internal) return {radius:9, fillColor:'#ffffff', fillOpacity:0.95, color:'#FF9500', weight:3, dashArray:approx?'3 3':null};
+  return {radius:9, fillColor:fill, fillOpacity:approx?0.25:0.9, color:approx?fill:'#ffffff', weight:approx?2:1.5, dashArray:approx?'3 3':null};
+}
+function epcInitMap(){
+  if(epcMap||typeof L==='undefined') return;
+  const el = document.getElementById('epc-map');
+  epcMap = L.map(el, {worldCopyJump:true, zoomSnap:0.25}).setView([30,20],2);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {maxZoom:18, subdomains:'abcd', attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(epcMap);
+  L.geoJSON(BASEMAP.countries, {interactive:false, style:{color:'#aebcc0', weight:0.8, fillColor:'#f6f9f9', fillOpacity:0.62}}).addTo(epcMap);
+  L.geoJSON(BASEMAP.us_states, {interactive:false, style:{color:'#c3cfd2', weight:0.6, fill:false}}).addTo(epcMap);
+  epcLayer = L.layerGroup().addTo(epcMap);
+}
+function epcRenderMap(fit){
+  if(!epcState.active) return;
+  epcInitMap();
+  if(!epcMap){ document.getElementById('epc-map').innerHTML = '<div class="map-fail">The map library could not be loaded (check your connection). The project cards on the right and the tables below still work.</div>'; return; }
+  epcLayer.clearLayers(); epcMarkers = {};
+  const seen = {};
+  epcFiltered().forEach(p=>{
+    epcPts(p).forEach(pt=>{
+      // spread projects that share a position so each stays clickable
+      const key = pt.lat+','+pt.lon, n = seen[key]=(seen[key]||0)+1;
+      const ang = (n-1)*2.4, rad = n>1?0.035*Math.sqrt(n-1)*(pt.approx?6:1):0;
+      const ll = [pt.lat+Math.sin(ang)*rad, pt.lon+Math.cos(ang)*rad];
+      const mk = L.circleMarker(ll, epcMarkerStyle(p,pt.approx)).addTo(epcLayer);
+      mk.bindTooltip(`<b>${esc(p.firm)}</b><br>${esc(p.project)}<br>${esc(p.customer.replace(/^Undisclosed.*/,'Undisclosed'))} &middot; ${esc(p.country)}${pt.approx?'<br><i>Approximate location</i>':''}`, {direction:'top'});
+      mk.on('click', ()=>{ epcOpenProject(p.id); epcHighlight(p.id); });
+      (epcMarkers[p.id]=epcMarkers[p.id]||[]).push(mk);
+    });
+  });
+  if(fit!==false) epcZoom('ALL');
+  setTimeout(()=>epcMap.invalidateSize(),50);
+}
+function epcZoom(t){
+  if(!epcMap) return;
+  if(t==='ALL'){
+    const pts = []; epcFiltered().forEach(p=>epcPts(p).forEach(x=>pts.push([x.lat,x.lon])));
+    if(pts.length===1) epcMap.setView(pts[0],7);
+    else if(pts.length) epcMap.fitBounds(L.latLngBounds(pts).pad(0.15), {maxZoom:8});
+    else epcMap.setView([30,20],2);
+  } else epcMap.fitBounds(EPC_ZOOM[t]);
+}
+function epcRenderSide(){
+  const ps = epcFiltered().slice().sort((a,b)=>(b.evidence_group==='Confirmed')-(a.evidence_group==='Confirmed')||String(a.firm).localeCompare(String(b.firm)));
+  const el = document.getElementById('epc-side-panel');
+  el.innerHTML = `<h3>${ps.length} project${ps.length===1?'':'s'} in view</h3>` + (ps.length? ps.map(p=>`
+    <div class="opp-mini" data-epcproj="${esc(p.id)}" data-epcside="1"><div class="om-title">${esc(p.firm)} — ${esc(p.project)}</div>
+      <div class="om-meta">${esc(p.customer.replace(/^Undisclosed.*/,'Undisclosed'))} &middot; ${esc(p.country)} &middot; ${esc(p.size||'size n/d')}</div>
+      <div style="margin-top:5px"><span class="tag ${stClass(p.status_group)}">${esc(p.status_group)}</span><span class="conf ${evClass(p.evidence_group)}">${esc(p.evidence_group)}</span></div></div>`).join('')
+    : '<div class="empty">No projects match the current selection and filters.</div>');
+}
+function epcHighlight(id){
+  document.querySelectorAll('#epc-side-panel .opp-mini').forEach(e=>e.classList.toggle('hl',e.dataset.epcproj===id));
+  const t = document.querySelector(`#epc-side-panel .opp-mini[data-epcproj="${CSS.escape(id)}"]`); if(t) t.scrollIntoView({block:'nearest'});
+}
+function epcRenderAll(fit){ epcRenderFilters(); epcRenderKPIs(); epcRenderMap(fit); epcRenderSide(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); }
 function epcOpenProject(id){
   const p = EPC_P.find(x=>x.id===id); if(!p) return;
   const kv = (l,v)=>`<div class="kv"><b>${l}</b>${v?esc(v):'n/d'}</div>`;
@@ -866,15 +967,22 @@ async function epcExport(){
 }
 function enterEpc(){
   epcState.active = true;
+  document.querySelector('header.top h1').textContent = 'Global Pharma EPC Investment Landscape';
+  document.getElementById('asof').hidden = true;
+  { const hp=document.getElementById('hdr-sub'); if(hp.dataset.orig===undefined) hp.dataset.orig=hp.innerHTML; hp.innerHTML=hp.dataset.orig.replace('an account','an EPC provider'); }
   ['scope-bar','dash-main'].forEach(id=>document.getElementById(id).hidden = true);
   document.getElementById('epc-view').hidden = false;
   document.getElementById('tab-epc').classList.add('active');
   epcRenderAll();
+  setTimeout(()=>{ if(epcMap){ epcMap.invalidateSize(); epcZoom('ALL'); } },80);
   try{ history.replaceState(null,'','#epc'); }catch(e){}
   window.scrollTo(0,0);
 }
 function exitEpc(){
   epcState.active = false;
+  document.querySelector('header.top h1').textContent = 'Global Pharma Investment Landscape';
+  document.getElementById('asof').hidden = false;
+  { const hp=document.getElementById('hdr-sub'); if(hp.dataset.orig!==undefined) hp.innerHTML=hp.dataset.orig; }
   ['scope-bar','dash-main'].forEach(id=>document.getElementById(id).hidden = false);
   document.getElementById('epc-view').hidden = true;
   document.getElementById('tab-epc').classList.remove('active');
@@ -889,6 +997,9 @@ function epcClick(e){
   if(t.closest('[data-epc-back]')){ e.preventDefault(); exitEpc(); window.scrollTo(0,0); return true; }
   const go = t.closest('[data-goacct]');
   if(go){ closeDrawer(); const id = go.dataset.goacct; exitEpc(); setScope('ALL', id); const el = document.getElementById('accounts-section'); if(el) el.scrollIntoView(); return true; }
+  const ez = t.closest('[data-epczoom]'); if(ez){ epcZoom(ez.dataset.epczoom); return true; }
+  const side = t.closest('#epc-side-panel [data-epcproj]');
+  if(side){ const id = side.dataset.epcproj; const ms = epcMarkers[id]; if(ms&&epcMap){ epcMap.setView(ms[0].getLatLng(),Math.max(epcMap.getZoom(),6)); } epcHighlight(id); epcOpenProject(id); return true; }
   const proj = t.closest('[data-epcproj]'); if(proj){ epcOpenProject(proj.dataset.epcproj); return true; }
   const cell = t.closest('.fit-cell[data-efirm]'); if(cell){ epcOpenCell(cell.dataset.efirm, cell.dataset.eregion); return true; }
   const head = t.closest('.acct-card-head');
@@ -905,9 +1016,10 @@ function epcClick(e){
 document.getElementById('epc-source').textContent = EPC.source_file;
 document.getElementById('epc-asof').textContent = EPC.as_of;
 document.getElementById('epc-method-panel').innerHTML = EPC.method_html;
-document.addEventListener('input', e=>{ if(e.target.id==='epc-search'){ epcState.search = e.target.value; epcRenderKPIs(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); document.getElementById('epc-count').textContent = `${epcFiltered().length} of ${EPC_P.length} projects`; } });
+document.addEventListener('input', e=>{ if(e.target.id==='epc-search'){ epcState.search = e.target.value; epcRenderKPIs(); epcRenderMap(); epcRenderSide(); epcRenderMatrix(); epcRenderFirms(); epcRenderTable(); document.getElementById('epc-count').textContent = `${epcFiltered().length} of ${EPC_P.length} projects`; } });
 readHash(); initMap(); renderAll();
 if(location.hash==='#epc') enterEpc();
 </script>
+
 </body>
 </html>
